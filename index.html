@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Hunt</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header>
+        <h1>word hunt.</h1>
+        <p>Find words. Find your way out.</p>
+    </header>
+
+    <main class="game-container">
+
+        <div class="stats">
+            <div class="stat">
+                <span>LEVEL</span>
+                <h2 id="level">1</h2>
+            </div>
+
+            <div class="stat">
+                <span>MOVES LEFT</span>
+                <h2 id="moves">10</h2>
+            </div>
+
+            <div class="stat">
+                <span>SCORE</span>
+                <h2 id="score">0</h2>
+            </div>
+        </div>
+
+        <div class="legend">
+            <span>🟢 Start</span>
+            <span>🟡 Exit</span>
+            <span>🔵 Current position</span>
+        </div>
+
+        <div id="board" class="board"></div>
+
+        <div class="word-container">
+            <p>YOUR WORD</p>
+            <h2 id="current-word">---</h2>
+        </div>
+
+        <p id="message">Select adjacent letters to form a word.</p>
+
+        <div class="controls">
+            <button id="clear-btn">Clear</button>
+            <button id="submit-btn">Submit Word</button>
+            <button id="hint-btn">Hint</button>
+        </div>
+
+        <div class="word-history">
+            <h3>Words Found</h3>
+            <div id="found-words"></div>
+        </div>
+
+        <button id="restart-btn">Restart Level</button>
+
+        <section class="instructions">
+            <h3>How to play</h3>
+            <p>Start on the green tile and connect neighboring 
+               letters to form words.</p>
+            <p>Each word must contain at least three letters.</p>
+            <p>Submitting a valid word moves you to its final 
+               letter and uses one move.</p>
+            <p>Reach the golden exit before running out of moves!</p>
+        </section>
+
+    </main>
+
+    <div id="result-modal" class="modal" hidden>
+        <div class="modal-content">
+            <h2 id="result-title"></h2>
+            <p id="result-message"></p>
+            <button id="next-level-btn">Next Level</button>
+            <button id="play-again-btn">Play Again</button>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+
+</body>
+</html>
