@@ -142,15 +142,23 @@ function selectTile(i) {
 }
 
 $("board").onpointerdown = e => {
+    if (finished) return;
+
     e.preventDefault();
-    dragging = true;
 
     const tile = e.target.closest(".tile");
+    if (!tile) return;
 
-    if (tile) {
-        lastTile = Number(tile.dataset.index);
-        selectTile(lastTile);
+    selected = [];
+    lastTile = Number(tile.dataset.index);
+
+    if (lastTile !== position) {
+        $("message").textContent = "Start from your current tile!";
+        return;
     }
+
+    dragging = true;
+    selectTile(lastTile);
 };
 
 document.addEventListener("pointermove", e => {
@@ -165,8 +173,28 @@ document.addEventListener("pointermove", e => {
     }
 });
 
-document.addEventListener("pointerup", () => dragging = false);
-document.addEventListener("pointercancel", () => dragging = false);
+document.addEventListener("pointerup", () => {
+    if (!dragging) return;
+
+    dragging = false;
+
+    if (selected.length >= 3) {
+        submitWord();
+    } else {
+        $("message").textContent = "Find a word with at least 3 letters!";
+    }
+
+    selected = [];
+    render();
+});
+
+document.addEventListener("pointercancel", () => {
+    if (!dragging) return;
+
+    dragging = false;
+    selected = [];
+    render();
+});
 
 function submitWord() {
     if (finished) return;
@@ -178,7 +206,8 @@ function submitWord() {
             ? "You already found that word!"
             : "Not quite! Try another word.";
 
-        animate("current-word", "error");
+        animate("message", "error");
+        playSound(180);
         return;
     }
 
@@ -199,7 +228,7 @@ function submitWord() {
 }
 
 function hint() {
-    if (finished) return;
+    if (finished || dragging) return;
 
     function search(path) {
         const word = getWord(path);
@@ -224,13 +253,12 @@ function hint() {
     ) || search([position]);
 
     if (result) {
-        selected = [...result];
-        render();
+    selected = [...result];
+    render();
+    $("message").textContent = `Hint: ${getWord()}`;
+} else {
+        $("message").textContent = "No hint available.";
     }
-
-    $("message").textContent = result
-        ? "Here's a little help!"
-        : "No hint available.";
 }
 
 function drawConnections() {
@@ -334,18 +362,19 @@ function restart() {
     dragging = false;
 
     $("result-modal").hidden = true;
-    $("message").textContent = "Find your way to the golden tile!";
+    $("message").textContent = "Drag letters to form a word!";
 
     render();
     animate("board", "new-level");
 }
 
-$("submit-btn").onclick = submitWord;
+$("submit-btn")?.remove();
 $("hint-btn").onclick = hint;
 $("restart-btn").onclick = restart;
 $("play-again-btn").onclick = restart;
 
 $("clear-btn").onclick = () => {
+    dragging = false;
     selected = [];
     render();
 };
