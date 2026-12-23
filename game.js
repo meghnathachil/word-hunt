@@ -1,6 +1,8 @@
 const $ = id => document.getElementById(id);
 const random = items => items[Math.floor(Math.random() * items.length)];
 
+const size = 4, total = size * size, exit = total - 1;
+
 let level = Number(localStorage.getItem("wordHuntLevel")) || 1;
 let score = Number(localStorage.getItem("wordHuntScore")) || 0;
 let highScore = Number(localStorage.getItem("highScore")) || 0;
@@ -12,8 +14,8 @@ let audio, lastTile;
 
 function adjacent(a, b) {
     return a !== b &&
-        Math.abs(Math.floor(a / 4) - Math.floor(b / 4)) <= 1 &&
-        Math.abs(a % 4 - b % 4) <= 1;
+        Math.abs(Math.floor(a / size) - Math.floor(b / size)) <= 1 &&
+        Math.abs(a % size - b % size) <= 1;
 }
 
 function getWord(path = selected) {
@@ -41,10 +43,11 @@ function generateChain() {
 
 function generatePath(path = [0]) {
     if (path.length === 7) {
-        return adjacent(path.at(-1), 24) ? [...path, 24] : null;
+        return adjacent(path.at(-1), exit)
+            ? [...path, exit] : null;
     }
 
-    const neighbors = Array.from({ length: 24 }, (_, i) => i)
+    const neighbors = Array.from({ length: exit }, (_, i) => i)
         .filter(i => !path.includes(i) && adjacent(path.at(-1), i));
 
     while (neighbors.length) {
@@ -63,7 +66,7 @@ function generateBoard() {
     const letters = "AAAAEEEEIIIIOOOOUUBCDFGHKLMNPRSTVWY";
     const difficulty = Math.min(0.6, 1 - 1 / 1.02 ** (level - 1));
 
-    board = Array.from({ length: 16 }, () =>
+    board = Array.from({ length: total }, () =>
         random(Math.random() < difficulty ? "JQXZKV" : letters)
     );
 
@@ -88,7 +91,7 @@ function animate(id, animation) {
 }
 
 function render() {
-    if ($("board").children.length !== 16) {
+    if ($("board").children.length !== total) {
         $("board").innerHTML = board.map((_, i) =>
             `<div data-index="${i}" class="tile"></div>`
         ).join("");
@@ -99,7 +102,7 @@ function render() {
 
         tile.textContent = letter;
         tile.classList.toggle("start", i === 0);
-        tile.classList.toggle("exit", i === 15);
+        tile.classList.toggle("exit", i === exit);
         tile.classList.toggle("current", i === position);
         tile.classList.toggle("selected", selected.includes(i));
     });
@@ -191,7 +194,7 @@ function submitWord() {
     animate("score", "success");
     playSound(850);
 
-    if (position === 24) endGame(true);
+    if (position === exit) endGame(true);
     else if (!moves) endGame(false);
 }
 
@@ -206,7 +209,7 @@ function hint() {
 
         if (path.length === 6) return null;
 
-        for (let i = 0; i < 25; i++) {
+        for (let i = 0; i < total; i++) {
             if (!path.includes(i) && adjacent(path.at(-1), i)) {
                 const result = search([...path, i]);
                 if (result) return result;
