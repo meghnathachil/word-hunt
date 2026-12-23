@@ -88,7 +88,7 @@ function animate(id, animation) {
 }
 
 function render() {
-    if ($("board").children.length !== 25) {
+    if ($("board").children.length !== 16) {
         $("board").innerHTML = board.map((_, i) =>
             `<div data-index="${i}" class="tile"></div>`
         ).join("");
