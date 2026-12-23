@@ -12,8 +12,8 @@ let audio, lastTile;
 
 function adjacent(a, b) {
     return a !== b &&
-        Math.abs(Math.floor(a / 5) - Math.floor(b / 5)) <= 1 &&
-        Math.abs(a % 5 - b % 5) <= 1;
+        Math.abs(Math.floor(a / 4) - Math.floor(b / 4)) <= 1 &&
+        Math.abs(a % 4 - b % 4) <= 1;
 }
 
 function getWord(path = selected) {
@@ -63,7 +63,7 @@ function generateBoard() {
     const letters = "AAAAEEEEIIIIOOOOUUBCDFGHKLMNPRSTVWY";
     const difficulty = Math.min(0.6, 1 - 1 / 1.02 ** (level - 1));
 
-    board = Array.from({ length: 25 }, () =>
+    board = Array.from({ length: 16 }, () =>
         random(Math.random() < difficulty ? "JQXZKV" : letters)
     );
 
@@ -99,7 +99,7 @@ function render() {
 
         tile.textContent = letter;
         tile.classList.toggle("start", i === 0);
-        tile.classList.toggle("exit", i === 24);
+        tile.classList.toggle("exit", i === 15);
         tile.classList.toggle("current", i === position);
         tile.classList.toggle("selected", selected.includes(i));
     });

@@ -63,7 +63,7 @@ header p, #message, .instructions {
 
 .board {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 9px;
     user-select: none;
     touch-action: none;
