@@ -17,11 +17,12 @@
             <div>LEVEL<strong id="level">1</strong></div>
             <div>MOVES<strong id="moves">10</strong></div>
             <div>SCORE<strong id="score">0</strong></div>
+            <div>TARGET SCORE<strong id="target-score">250</strong></div>
         </div>
 
         <div class="target">
             <span>Level progress</span>
-            <span id="target">0 / 150</span>
+            <span id="target">0 / 250</span>
         </div>
 
         <div class="progress">
@@ -47,7 +48,9 @@
             <div id="found-words"></div>
         </div>
 
-        <p class="best">Personal Best: <span id="high-score">0</span></p>
+        <p class="best">
+            Personal Best: <span id="high-score">0</span>
+        </p>
 
         <div class="extras">
             <button id="sound-btn">Sound: Off</button>
@@ -56,8 +59,9 @@
 
         <p class="instructions">
             Connect neighboring letters to form words of at least
-            three letters. Release to submit. Longer words earn
-            more points!
+            three letters. Release to submit. Reach the target
+            score before running out of moves to advance.
+            Longer words earn more points!
         </p>
     </main>
 
@@ -71,6 +75,7 @@
     </div>
 
     <div id="confetti"></div>
+
     <script src="game.js"></script>
 </body>
 </html>
