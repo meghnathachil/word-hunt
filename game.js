@@ -1,16 +1,16 @@
 const $ = id => document.getElementById(id);
 const random = items => items[Math.floor(Math.random() * items.length)];
-
-const size = 4, total = size * size, exit = total - 1;
+const size = 4, total = 16;
+const letters = "AAAAAEEEEEEIIIIOOOOUUBBCCDDFFGGHHLLMMNNPPRRSSTTVWYJKXZQ";
 
 let level = Number(localStorage.getItem("wordHuntLevel")) || 1;
-let score = Number(localStorage.getItem("wordHuntScore")) || 0;
 let highScore = Number(localStorage.getItem("highScore")) || 0;
-let moves, position, startingScore;
-let board = [], solution = [], selected = [], found = [];
-let dictionary = new Set(), wordGroups = {};
-let finished = true, dragging = false, soundEnabled = false;
-let audio, lastTile;
+let score = 0, moves = 10, target = 150;
+let board = [], selected = [], found = [];
+let dictionary = new Set(), prefixes = new Set();
+let dragging = false, busy = true, finished = false;
+let soundEnabled = false, audio, lastTile;
+let shuffles = 2, hints = 3;
 
 function adjacent(a, b) {
     return a !== b &&
@@ -22,40 +22,28 @@ function getWord(path = selected) {
     return path.map(i => board[i]).join("");
 }
 
-function generateChain() {
-    const three = Object.values(wordGroups).flat()
-        .filter(w => w.length === 3);
+function findWord() {
+    function search(path) {
+        const word = getWord(path);
 
-    for (let first of three.sort(() => Math.random() - 0.5)) {
-        const middle = (wordGroups[first.at(-1)] || [])
-            .filter(w => w.length === 4);
+        if (!prefixes.has(word)) return null;
 
-        for (let second of middle.sort(() => Math.random() - 0.5)) {
-            const last = (wordGroups[second.at(-1)] || [])
-                .filter(w => w.length === 3 && w !== first);
+        if (word.length >= 3 && dictionary.has(word)) return path;
 
-            if (last.length) return [first, second, random(last)];
+        if (path.length === 8) return null;
+
+        for (let i = 0; i < total; i++) {
+            if (!path.includes(i) && adjacent(path.at(-1), i)) {
+                const result = search([...path, i]);
+                if (result) return result;
+            }
         }
+
+        return null;
     }
 
-    throw new Error("No valid word chain found.");
-}
-
-function generatePath(path = [0]) {
-    if (path.length === 7) {
-        return adjacent(path.at(-1), exit)
-            ? [...path, exit] : null;
-    }
-
-    const neighbors = Array.from({ length: exit }, (_, i) => i)
-        .filter(i => !path.includes(i) && adjacent(path.at(-1), i));
-
-    while (neighbors.length) {
-        const next = neighbors.splice(
-            Math.floor(Math.random() * neighbors.length), 1
-        )[0];
-
-        const result = generatePath([...path, next]);
+    for (let i = 0; i < total; i++) {
+        const result = search([i]);
         if (result) return result;
     }
 
@@ -63,101 +51,73 @@ function generatePath(path = [0]) {
 }
 
 function generateBoard() {
-    const letters = "AAAAEEEEIIIIOOOOUUBCDFGHKLMNPRSTVWY";
-    const difficulty = Math.min(0.6, 1 - 1 / 1.02 ** (level - 1));
-
-    board = Array.from({ length: total }, () =>
-        random(Math.random() < difficulty ? "JQXZKV" : letters)
-    );
-
-    const chain = generateChain();
-    const path = generatePath();
-
-    solution = [
-        path.slice(0, 3),
-        path.slice(2, 6),
-        path.slice(5, 8)
-    ];
-
-    chain.forEach((word, i) =>
-        solution[i].forEach((tile, j) => board[tile] = word[j])
-    );
+    do {
+        board = Array.from({ length: total }, () => random(letters));
+    } while (!findWord());
 }
 
-function animate(id, animation) {
-    $(id).classList.remove(animation);
-    void $(id).offsetWidth;
-    $(id).classList.add(animation);
-}
-
-function render() {
+function render(falling = []) {
     if ($("board").children.length !== total) {
         $("board").innerHTML = board.map((_, i) =>
-            `<div data-index="${i}" class="tile"></div>`
+            `<div class="tile" data-index="${i}"></div>`
         ).join("");
     }
 
     board.forEach((letter, i) => {
         const tile = $("board").children[i];
-
         tile.textContent = letter;
-        tile.classList.toggle("start", i === 0);
-        tile.classList.toggle("exit", i === exit);
-        tile.classList.toggle("current", i === position);
-        tile.classList.toggle("selected", selected.includes(i));
+        tile.className = "tile";
+
+        if (selected.includes(i)) tile.classList.add("selected");
+        if (falling.includes(i)) tile.classList.add("falling");
     });
 
     $("level").textContent = level;
     $("moves").textContent = moves;
     $("score").textContent = score;
+    $("target").textContent = `${score} / ${target}`;
+    $("progress-bar").style.width = Math.min(100, score / target * 100) + "%";
     $("current-word").textContent = getWord() || "---";
+    $("shuffle-btn").textContent = `Shuffle (${shuffles})`;
+    $("hint-btn").textContent = `Hint (${hints})`;
 
     $("found-words").innerHTML = found.map(word =>
         `<span class="word-tag">${word}</span>`
     ).join("");
 
+    highScore = Math.max(highScore, score);
+    $("high-score").textContent = highScore;
+    localStorage.setItem("highScore", highScore);
+
     drawConnections();
-    updateHighScore();
 }
 
 function selectTile(i) {
-    if (finished) return;
-
-    if (!selected.length && i !== position) {
-        $("message").textContent = "Start from your current tile!";
-        return;
-    }
+    if (busy || finished) return;
 
     if (selected.length > 1 && i === selected.at(-2)) {
         selected.pop();
     } else {
-        if (selected.length &&
-            (selected.includes(i) || !adjacent(selected.at(-1), i))) return;
+        if (selected.includes(i)) return;
+        if (selected.length && !adjacent(selected.at(-1), i)) return;
 
         selected.push(i);
-        playSound(400 + selected.length * 70);
+        playSound(400 + selected.length * 60);
     }
 
     render();
 }
 
 $("board").onpointerdown = e => {
-    if (finished) return;
-
-    e.preventDefault();
+    if (busy || finished) return;
 
     const tile = e.target.closest(".tile");
     if (!tile) return;
 
+    e.preventDefault();
     selected = [];
-    lastTile = Number(tile.dataset.index);
-
-    if (lastTile !== position) {
-        $("message").textContent = "Start from your current tile!";
-        return;
-    }
-
     dragging = true;
+    lastTile = Number(tile.dataset.index);
     selectTile(lastTile);
 };
 
@@ -177,15 +137,7 @@ document.addEventListener("pointerup", () => {
     if (!dragging) return;
 
     dragging = false;
-
-    if (selected.length >= 3) {
-        submitWord();
-    } else {
-        $("message").textContent = "Find a word with at least 3 letters!";
-    }
-
-    selected = [];
-    render();
+    submitWord();
 });
 
 document.addEventListener("pointercancel", () => {
@@ -196,76 +148,138 @@ document.addEventListener("pointercancel", () => {
     render();
 });
 
+function animate(id, animation) {
+    $(id).classList.remove(animation);
+    void $(id).offsetWidth;
+    $(id).classList.add(animation);
+}
+
 function submitWord() {
-    if (finished) return;
+    if (busy || finished) return;
 
     const word = getWord();
 
-    if (word.length < 3 || !dictionary.has(word) || found.includes(word)) {
-        $("message").textContent = found.includes(word)
-            ? "You already found that word!"
-            : "Not quite! Try another word.";
-
+    if (word.length < 3 || !dictionary.has(word)) {
+        $("message").textContent = "Not quite! Try another word.";
         animate("message", "error");
         playSound(180);
+        selected = [];
+        render();
         return;
     }
 
-    position = selected.at(-1);
-    found.push(word);
-    score += word.length * 10;
-    moves--;
-    selected = [];
+    busy = true;
 
-    $("message").textContent = `Nice work! +${word.length * 10} points`;
+    const points = word.length >= 7 ? 200 :
+        word.length === 6 ? 120 :
+        word.length === 5 ? 75 : word.length * 10;
+
+    score += points;
+    moves--;
+    found.push(word);
+
+    let bonus = "";
+
+    if (word.length >= 6) {
+        moves++;
+        bonus = " +1 extra move!";
+    }
+
+    $("message").textContent = `${word}! +${points} points${bonus}`;
 
     render();
     animate("score", "success");
     playSound(850);
 
-    if (position === exit) endGame(true);
-    else if (!moves) endGame(false);
+    selected.forEach(i =>
+        $("board").children[i].classList.add("removing")
+    );
+
+    setTimeout(() => {
+        selected.forEach(i => board[i] = null);
+        selected = [];
+
+        dropLetters();
+
+        if (score >= target) endGame(true);
+        else if (moves <= 0) endGame(false);
+        else if (!findWord()) {
+            generateBoard();
+            render([...Array(total).keys()]);
+            $("message").textContent = "Fresh letters!";
+        }
+
+        busy = false;
+    }, 260);
+}
+
+function dropLetters() {
+    const falling = [];
+
+    for (let col = 0; col < size; col++) {
+        const remaining = [];
+
+        for (let row = size - 1; row >= 0; row--) {
+            const letter = board[row * size + col];
+            if (letter) remaining.push(letter);
+        }
+
+        for (let row = size - 1; row >= 0; row--) {
+            const i = row * size + col;
+            const letter = remaining.shift() || random(letters);
+
+            if (board[i] !== letter) falling.push(i);
+            board[i] = letter;
+        }
+    }
+
+    render(falling);
 }
 
 function hint() {
-    if (finished || dragging) return;
+    if (busy || finished || dragging) return;
 
-    function search(path) {
-        const word = getWord(path);
-
-        if (word.length >= 3 && dictionary.has(word)
-            && !found.includes(word)) return path;
-
-        if (path.length === 6) return null;
-
-        for (let i = 0; i < total; i++) {
-            if (!path.includes(i) && adjacent(path.at(-1), i)) {
-                const result = search([...path, i]);
-                if (result) return result;
-            }
-        }
-
-        return null;
+    if (!hints) {
+        $("message").textContent = "No hints left!";
+        return;
     }
 
-    const result = solution.find(path =>
-        path[0] === position && !found.includes(getWord(path))
-    ) || search([position]);
+    const result = findWord();
 
     if (result) {
-    selected = [...result];
-    render();
-    $("message").textContent = `Hint: ${getWord()}`;
-} else {
-        $("message").textContent = "No hint available.";
+        hints--;
+        selected = result;
+        render();
+        $("message").textContent = `Hint: ${getWord()}`;
     }
+}
+
+function shuffle() {
+    if (busy || finished || dragging) return;
+
+    if (!shuffles) {
+        $("message").textContent = "No shuffles left!";
+        return;
+    }
+
+    shuffles--;
+    selected = [];
+
+    for (let i = total - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [board[i], board[j]] = [board[j], board[i]];
+    }
+
+    if (!findWord()) generateBoard();
+
+    render([...Array(total).keys()]);
+    $("message").textContent = "Board shuffled!";
 }
 
 function drawConnections() {
     const svg = $("connections");
-    if (!svg) return;
-
     const bounds = svg.getBoundingClientRect();
+
     svg.innerHTML = "";
 
     for (let i = 1; i < selected.length; i++) {
@@ -293,45 +307,35 @@ function playSound(frequency = 500) {
     tone.connect(volume);
     volume.connect(audio.destination);
     tone.frequency.value = frequency;
-    volume.gain.value = 0.04;
+    volume.gain.value = .04;
     tone.start();
-    tone.stop(audio.currentTime + 0.12);
+    tone.stop(audio.currentTime + .12);
 }
 
 function confetti() {
-    if (!$("confetti")) return;
-
     const colors = ["#8874f5", "#ffd166", "#74d9ad", "#ff91b8"];
 
     $("confetti").innerHTML = Array.from({ length: 70 }, () =>
         `<div class="confetti-piece" style="
-            left: ${Math.random() * 100}%;
-            background: ${random(colors)};
-            animation-delay: ${Math.random()}s">
+            left:${Math.random() * 100}%;
+            background:${random(colors)};
+            animation-delay:${Math.random()}s">
         </div>`
     ).join("");
 
     setTimeout(() => $("confetti").innerHTML = "", 4000);
 }
 
-function updateHighScore() {
-    highScore = Math.max(highScore, score);
-    localStorage.setItem("highScore", highScore);
-
-    if ($("high-score")) $("high-score").textContent = highScore;
-}
-
 function endGame(won) {
     finished = true;
-    dragging = false;
-
     $("result-modal").hidden = false;
+
     $("result-title").textContent = won
         ? "🎉 Congratulations!" : "So close!";
 
     $("result-message").textContent = won
-        ? `Level ${level} complete! Total score: ${score}`
-        : "You're out of moves. Give it another try!";
+        ? `Level ${level} complete! You earned ${score} points.`
+        : `You scored ${score} out of ${target} points. Try again!`;
 
     $("next-level-btn").hidden = !won;
     $("play-again-btn").hidden = won;
@@ -340,88 +344,75 @@ function endGame(won) {
         confetti();
         playSound(1100);
         localStorage.setItem("wordHuntLevel", level + 1);
-        localStorage.setItem("wordHuntScore", score);
     }
 }
 
 function startLevel() {
-    startingScore = score;
-    generateBoard();
-    restart();
-}
+    if (!dictionary.size) return;
 
-function restart() {
-    if (!board.length) return;
-
-    moves = Math.max(3, Math.round(10 / 1.02 ** (level - 1)));
-    score = startingScore;
-    position = 0;
+    score = 0;
+    moves = 10;
+    target = Math.round(150 * 1.02 ** (level - 1));
+    shuffles = 2;
+    hints = 3;
     selected = [];
     found = [];
     finished = false;
     dragging = false;
+    busy = false;
+
+    generateBoard();
 
     $("result-modal").hidden = true;
     $("message").textContent = "Drag letters to form a word!";
 
-    render();
-    animate("board", "new-level");
+    render([...Array(total).keys()]);
 }
 
-$("submit-btn")?.remove();
 $("hint-btn").onclick = hint;
-$("restart-btn").onclick = restart;
-$("play-again-btn").onclick = restart;
-
-$("clear-btn").onclick = () => {
-    dragging = false;
-    selected = [];
-    render();
+$("shuffle-btn").onclick = shuffle;
+$("restart-btn").onclick = () => {
+    if (!busy && !dragging && !finished) startLevel();
 };
+
+$("play-again-btn").onclick = startLevel;
 
 $("next-level-btn").onclick = () => {
     level++;
     startLevel();
 };
 
-if ($("play-btn")) {
-    $("play-btn").onclick = () => $("welcome-modal").hidden = true;
-}
+$("sound-btn").onclick = () => {
+    soundEnabled = !soundEnabled;
+    $("sound-btn").textContent = `Sound: ${soundEnabled ? "On" : "Off"}`;
+    playSound();
+};
 
-if ($("sound-btn")) {
-    $("sound-btn").onclick = () => {
-        soundEnabled = !soundEnabled;
-        $("sound-btn").textContent = `Sound: ${soundEnabled ? "On" : "Off"}`;
-        playSound();
-    };
-}
+$("reset-btn").onclick = () => {
+    if (confirm("Reset all your progress?")) {
+        ["wordHuntLevel", "wordHuntScore", "highScore"]
+            .forEach(key => localStorage.removeItem(key));
 
-if ($("reset-btn")) {
-    $("reset-btn").onclick = () => {
-        if (confirm("Reset all your progress?")) {
-            ["wordHuntLevel", "wordHuntScore", "highScore"]
-                .forEach(key => localStorage.removeItem(key));
-
-            location.reload();
-        }
-    };
-}
+        location.reload();
+    }
+};
 
 window.addEventListener("resize", drawConnections);
 
 fetch("words.json")
     .then(res => res.json())
     .then(words => {
-        dictionary = new Set(words.map(w => w.toUpperCase()));
+        dictionary = new Set(words.map(w => w.toUpperCase())
+            .filter(w => /^[A-Z]{3,16}$/.test(w)));
 
         dictionary.forEach(word => {
-            if (/^[A-Z]{3,4}$/.test(word)) {
-                (wordGroups[word[0]] ||= []).push(word);
+            for (let i = 1; i <= word.length; i++) {
+                prefixes.add(word.slice(0, i));
             }
         });
 
         startLevel();
     })
     .catch(() => {
-        $("message").textContent = "Could not load or generate the game.";
+        $("message").textContent = "Could not load dictionary.";
     });
